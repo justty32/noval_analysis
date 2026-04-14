@@ -1,0 +1,6 @@
+# 模型設定 (LiteLLM 支援: gemini/..., openai/..., anthropic/...)
+model_name: "gemini/gemini-1.5-pro"
+
+# 模型參數
+temperature: 0.2
+max_tokens: 4096
