@@ -1,26 +1,18 @@
 # Agent 操作指南 (For Agent)
 
-本專案是一個基於 **LiteLLM** 的小說分析工具，專為超大型單一 `.txt` 檔案進行區塊式掃描設計。
-
 ## 核心架構
-- **`src/main.py`**: 執行入口。使用 `argparse` 提供靈活參數：
-    - `--file`: 小說主檔案路徑。
-    - `--range`: 字元範圍偏移量，支援 `10k`, `1m` 等縮寫。
-    - `--chunk_size`: 每次傳給 LLM 的字數區塊大小。
-    - `--encoding`: 檔案編碼。
-    - `--prompt`: 指定要用的 Prompt Key。
-    - `--summarizer`: 指定 Python 插件路徑，動態定義背景與輸出格式。
-- **`src/summarizers/`**: Python 格式的插件存放處。插件需包含：
-    - `summarize(data: dict, template: str) -> str`: 決定如何呈現當前背景知識。
-    - `get_output_format() -> str`: (可選) 決定 LLM 輸出的 JSON 格式要求。
+- **`src/main.py`**: 執行入口。負責切片調度與基礎設施。
+- **`src/knowledge_manager.py`**: 核心邏輯層。
+    - `compress_knowledge()`: 當 `{current_knowledge}` 太大時，呼叫 LLM 精簡內容。
+    - `get_incremental_update()`: 要求 LLM 只輸出本章節的「變動與新增」。
+    - `smart_merge()`: 使用 LLM 將增量 JSON 併入現有知識庫。
+- **`data/logs/`**: 自動記錄每次 LLM 呼叫的原始 Prompt 與 Response。
 
 ## 工作流規範 (Agent Rules)
-1. **單一檔案分析**: 使用者會提供大型 `.txt` 檔案，請務必透過 `--range` 指定分析區塊，避免發送過長內容給 LLM。
-2. **記憶體安全**: 程式具備流式讀取能力，切勿在代碼中嘗試將檔案一次性讀入記憶體。
-3. **迭代式分析**: 每次分析時，建議載入上一次生成的 JSON 作為 `--context`。
-4. **安全提醒**: 嚴禁將 API KEY 寫入代碼或設定檔。僅依賴系統環境變數。
+1. **分段分析**: 使用 `--range` 指定區塊，配合 `--chunk_size` 進行迭代。
+2. **日誌查驗**: 如果 JSON 解析失敗，請檢查 `data/logs/` 下最新產生的日誌文件以釐清原因。
+3. **本地模型**: 支援 Ollama，在 `configs/settings.yaml` 中設定 `ollama_url` 與對應模型名稱。
 
 ## 常見指令
-- **第 0 到 5 萬字分析**: `python src/main.py --file novel.txt --range 0-50k`
-- **使用角色專注模組分析特定區段**: `python src/main.py --file novel.txt --range 100k-150k --summarizer src/summarizers/character_only.py --output characters_v1.json --prompt analysis_prompt`
-- **指定編碼進行分析**: `python src/main.py --file novel.txt --encoding gbk`
+- **使用 Ollama 分析**: `python src/main.py --file novel.txt --range 0-50k --chunk_size 5k`
+- **指定 Context 繼續分析**: `python src/main.py --file novel.txt --range 50k-100k --context data/processed/novel_v1.json`
