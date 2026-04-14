@@ -60,10 +60,10 @@ class KnowledgeManager:
         """
         final_prompt = prompt_template.replace("{current_knowledge}", str(current_knowledge))
         final_prompt = final_prompt.replace("{chapter_content}", chunk_content)
-        final_prompt = f"{final_prompt}
-{incremental_instruction}
-
-{output_format}"
+        
+        # 組合最終 Prompt
+        full_parts = [final_prompt, incremental_instruction, output_format]
+        final_prompt = "\n\n".join([p for p in full_parts if p.strip()])
         
         response = self.analyzer.analyze_chapter_raw(final_prompt)
         self._log_llm_call("extract_increment", final_prompt, response)

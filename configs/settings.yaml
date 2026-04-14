@@ -1,5 +1,6 @@
-# 模型設定 (切換至 Gemma 1.0 Pro)
+# 模型設定 (切換至 Gemma 3)
 model_name: "gemma3:1b"
+ollama_url: "http://localhost:11434/api/chat"
 
 # 模型參數
 temperature: 0.1
