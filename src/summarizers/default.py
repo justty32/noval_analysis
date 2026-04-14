@@ -1,5 +1,12 @@
 import json
 
+class SafeDict(dict):
+    """
+    自定義字典，當 key 不存在時回傳原始的 {key} 字串，避免 format 報錯。
+    """
+    def __missing__(self, key):
+        return f"{{{key}}}"
+
 def summarize(data, template):
     """
     接收 JSON 字典與 YAML 範本，返回格式化後的字串。
@@ -21,7 +28,8 @@ def summarize(data, template):
             context_vars[key] = str(value)
 
     try:
-        return template.format(**context_vars)
+        # 使用 format_map 配合 SafeDict 來確保穩定性
+        return template.format_map(SafeDict(**context_vars))
     except Exception as e:
         return f"摘要格式化失敗 ({e})。目前原始數據：\n" + context_vars["raw_json"]
 

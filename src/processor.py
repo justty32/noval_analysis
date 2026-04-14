@@ -1,0 +1,79 @@
+import os
+import json
+from utils import extract_json
+
+class NovelProcessor:
+    def __init__(self, analyzer, km, storage, summarizer_mod, config, prompts):
+        self.analyzer = analyzer
+        self.km = km
+        self.storage = storage
+        self.summarizer_mod = summarizer_mod
+        self.config = config
+        self.prompts = prompts
+        self.processed_dir = "data/processed"
+
+    def process_file(self, file_path, start_pos, end_pos, step, encoding, output_filename, prompt_key, compress_key, merge_key, inc_key):
+        # 1. 取得 Template
+        compress_tpl = self.prompts.get(compress_key, "{current_knowledge}")
+        merge_tpl = self.prompts.get(merge_key, "")
+        inc_instr = self.prompts.get(inc_key, "")
+        summary_template = self.prompts.get('summary_template', '{raw_json}')
+        
+        current_ptr = start_pos
+        with open(file_path, "r", encoding=encoding) as f:
+            f.seek(0)
+            # 跳過開頭
+            rem = start_pos
+            while rem > 0:
+                chunk = f.read(min(rem, 1024*1024))
+                rem -= len(chunk)
+
+            while (end_pos is None or current_ptr < end_pos):
+                read_len = min(step, (end_pos - current_ptr) if end_pos else step)
+                chunk_content = f.read(read_len)
+                if not chunk_content: break
+                next_ptr = current_ptr + len(chunk_content)
+                
+                print(f"\n--- 正在分析範圍: {current_ptr} -> {next_ptr} ---")
+                
+                # A. 取得與壓縮背景知識
+                current_knowledge = self.summarizer_mod.summarize(self.storage.data, summary_template)
+                threshold = self.config.get("knowledge_threshold", 5000)
+                if len(current_knowledge) > threshold:
+                    current_knowledge = self.km.compress_knowledge(
+                        current_knowledge, 
+                        compress_tpl, 
+                        threshold, 
+                        self.config.get("max_compression_cycles", 3),
+                        self.config.get("compression_fallback_threshold", 500)
+                    )
+                
+                # B. 獲取增量更新
+                output_format = getattr(self.summarizer_mod, 'get_output_format', lambda: "")()
+                prompt_template = self.prompts.get(prompt_key, self.prompts.get("epic_analysis", ""))
+                
+                incremental_text = self.km.get_incremental_update(
+                    prompt_template, current_knowledge, chunk_content, output_format, inc_instr
+                )
+                incremental_json = extract_json(incremental_text)
+                
+                # C. 合併
+                if incremental_json:
+                    merged_text = self.km.smart_merge(self.storage.data, incremental_json, merge_tpl)
+                    merged_json = extract_json(merged_text)
+                    
+                    if merged_json:
+                        self.storage.data = merged_json
+                    else:
+                        print("警告: 智能合併失敗，使用簡單追加模式回退。")
+                        self.storage.update(incremental_json)
+                    
+                    # D. 儲存
+                    ver_filename = output_filename.replace(".json", f"_{next_ptr}.json")
+                    self.storage.save(self.processed_dir, filename=ver_filename)
+                    self.storage.save(self.processed_dir, filename=output_filename)
+                    print(f"進度已儲存至: {output_filename}")
+                else:
+                    print("警告: 未獲取到有效的增量 JSON。")
+
+                current_ptr = next_ptr

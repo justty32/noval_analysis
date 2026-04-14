@@ -1,7 +1,11 @@
-# 模型設定 (切換至本地 Ollama)
-model_name: "qwen3:8b-q4_K_M"
-ollama_url: "http://localhost:11434/api/chat"
+# 模型設定 (切換至 Gemma 1.0 Pro)
+model_name: "gemma3:1b"
 
 # 模型參數
 temperature: 0.1
 max_tokens: 4096
+
+# 知識管理設定
+knowledge_threshold: 5000
+max_compression_cycles: 3
+compression_fallback_threshold: 500
