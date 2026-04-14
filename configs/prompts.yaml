@@ -7,6 +7,15 @@ summary_template: |
   完整知識庫 (JSON 格式):
   {raw_json}
 
+# 粗略掃描 Prompt (適用於快速建立世界觀大綱)
+rough_scan: |
+  你是一位小說評論家。請快速掃描以下內容，找出最重要的核心設定變化。
+  已知的世界觀背景：
+  {current_knowledge}
+  
+  新內容：
+  {chapter_content}
+
 # 全域預設 Prompt
 analysis_prompt: |
   你是一位專業的小說分析師。目前我們正在分析一部小說，以下是目前已知的世界觀背景摘要：

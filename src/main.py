@@ -86,7 +86,9 @@ def main():
         
         # 取得摘要模組建議的輸出格式並附加至 Prompt
         output_format = getattr(summarizer_mod, 'get_output_format', lambda: "")()
-        full_prompt_template = prompts.get('analysis_prompt', '{current_knowledge}\n{chapter_content}')
+        
+        # 從 YAML 中根據 --prompt 參數選取指定的 Prompt 範本
+        full_prompt_template = prompts.get(args.prompt, '{current_knowledge}\n{chapter_content}')
         full_prompt = f"{full_prompt_template}\n\n{output_format}"
         
         # 填充變數
@@ -114,6 +116,10 @@ def main():
         current_ptr = next_ptr
 
     print(f"\n分析任務完成。最終結果儲存於: {os.path.join(processed_dir, args.output)}")
+
+if __name__ == "__main__":
+    main()
+)}")
 
 if __name__ == "__main__":
     main()
