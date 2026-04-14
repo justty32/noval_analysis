@@ -10,9 +10,13 @@ class NovelStorage:
             return
             
         for key, value in new_data.items():
-            if key in self.data and isinstance(self.data[key], list) and isinstance(value, list):
+            # 如果是列表，則進行追加
+            if isinstance(value, list):
+                if key not in self.data or not isinstance(self.data[key], list):
+                    self.data[key] = []
                 self.data[key].extend(value)
             else:
+                # 非列表資料則直接覆蓋或建立
                 self.data[key] = value
 
     def save(self, output_dir, filename="novel_settings.json"):
