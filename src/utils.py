@@ -81,7 +81,30 @@ def extract_json(text):
         result = try_parse(json_str)
         if result is not None: return result
         
-        # 2. 修復括號不匹配 (僅補足結尾花括號)
+        # 2. 修復字串內未逸出的換行符 (Heuristic)
+        fixed_str = ""
+        in_string = False
+        escaped = False
+        for char in json_str:
+            if char == '"' and not escaped:
+                in_string = not in_string
+            if char == '\n' and in_string:
+                fixed_str += '\\n'
+            elif char == '\r' and in_string:
+                fixed_str += '\\r'
+            else:
+                fixed_str += char
+            
+            if char == '\\' and not escaped:
+                escaped = True
+            else:
+                escaped = False
+        json_str = fixed_str
+        
+        result = try_parse(json_str)
+        if result is not None: return result
+        
+        # 3. 修復括號不匹配 (僅補足結尾花括號)
         open_braces = json_str.count('{')
         close_braces = json_str.count('}')
         if open_braces > close_braces:
@@ -90,7 +113,7 @@ def extract_json(text):
         result = try_parse(json_str)
         if result is not None: return result
         
-        # 3. 修復多餘逗號 (處理 [1, 2, ] 或 {"a":1, })
+        # 4. 修復多餘逗號 (處理 [1, 2, ] 或 {"a":1, })
         json_str = re.sub(r',\s*([\]}])', r'\1', json_str)
         
         result = try_parse(json_str)

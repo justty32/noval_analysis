@@ -8,5 +8,7 @@ max_tokens: 4096
 
 # 知識管理設定
 knowledge_threshold: 5000
+token_threshold: 3000
 max_compression_cycles: 3
 compression_fallback_threshold: 500
+max_retries: 2

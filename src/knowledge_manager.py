@@ -25,30 +25,35 @@ class KnowledgeManager:
         except Exception as e:
             log_error(f"日誌寫入失敗: {e}")
 
-    def compress_knowledge(self, current_knowledge, compress_prompt_template, current_threshold, max_cycles=3, fallback_threshold=500):
+    def compress_knowledge(self, current_knowledge, compress_prompt_template, current_threshold, max_cycles=3, fallback_threshold=500, is_token_based=False):
         """
         多次壓縮背景知識，直到低於閾值或達到最大次數。
         """
-        log_info(f"正在進行知識壓縮 (閾值: {current_threshold}, 最大次數: {max_cycles})...")
+        unit = "Tokens" if is_token_based else "字元"
+        log_info(f"正在進行知識壓縮 (閾值: {current_threshold} {unit}, 最大次數: {max_cycles})...")
         cycles = 0
         knowledge = current_knowledge
         
-        while len(knowledge) > current_threshold and cycles < max_cycles:
+        def get_current_len(text):
+            return self.analyzer.calculate_tokens(text) if is_token_based else len(text)
+
+        while get_current_len(knowledge) > current_threshold and cycles < max_cycles:
             cycles += 1
-            log_info(f"  壓縮週期 {cycles}/{max_cycles}...")
+            log_info(f"  壓縮週期 {cycles}/{max_cycles} (目前: {get_current_len(knowledge)} {unit})...")
             prompt = compress_prompt_template.replace("{current_knowledge}", knowledge)
             
             response = self.analyzer.analyze_chapter_raw(prompt)
             self._log_llm_call("compress", prompt, response)
             knowledge = response
             
-            if len(knowledge) <= current_threshold:
-                log_info(f"  壓縮成功，知識長度: {len(knowledge)}")
+            if get_current_len(knowledge) <= current_threshold:
+                log_info(f"  壓縮成功，知識長度: {get_current_len(knowledge)} {unit}")
                 break
 
-        if len(knowledge) > current_threshold:
-            log_warn(f"經過 {max_cycles} 次壓縮後，知識長度 ({len(knowledge)}) 仍大於閾值 ({current_threshold})。")
+        if get_current_len(knowledge) > current_threshold:
+            log_warn(f"經過 {max_cycles} 次壓縮後，知識長度 ({get_current_len(knowledge)} {unit}) 仍大於閾值 ({current_threshold})。")
             log_warn(f"  將截斷多餘內容。")
+            # 截斷時我們還是用字元數簡單處理，或者可以用更好的方式
             knowledge = knowledge[:fallback_threshold]
         
         return knowledge
@@ -76,7 +81,6 @@ class KnowledgeManager:
         prompt = merge_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
         prompt = prompt.replace("{incremental_json}", json.dumps(incremental_json, ensure_ascii=False))
         
-        # 傳入 system_prompt 以強化合併行為
         system_prompt = "你是一位數據管理專家，擅長將增量 JSON 數據合併入主知識庫中。請確保不遺漏重要細節，同時合併重複條目並解決矛盾資訊。"
         response = self.analyzer.analyze_chapter_raw(prompt, system_prompt=system_prompt)
         self._log_llm_call("smart_merge", prompt, response)

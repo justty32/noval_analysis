@@ -11,19 +11,29 @@ class NovelAnalyzer:
         self.prompts = prompts
         self.model_name = self.config['model_name']
         
+        # 追蹤 Token 消耗
+        self.total_input_tokens = 0
+        self.total_output_tokens = 0
+        
         # 處理 API Key 與 Base URL
-        # litellm 會自動從環境變數讀取 GEMINI_API_KEY
-        # 如果是 Ollama，通常需要指定 api_base (例如 http://localhost:11434)
         ollama_url = self.config.get("ollama_url", "")
         self.api_base = ollama_url.replace("/api/chat", "") if ollama_url else None
         
-        # 如果模型名稱中沒有前綴且有 api_base，自動加上 ollama/ 前綴
         if self.api_base and "/" not in self.model_name:
             self.model_name = f"ollama/{self.model_name}"
 
+    def calculate_tokens(self, text):
+        """計算給定文本的 Token 數量。"""
+        if not text: return 0
+        try:
+            return litellm.token_counter(model=self.model_name, text=text)
+        except:
+            # 備援：粗略估計 (1 Token ≒ 2.5 字元 for Chinese)
+            return len(text) // 2
+
     def analyze_chapter_raw(self, full_prompt, system_prompt=None):
         """
-        使用 litellm 進行統一的 LLM 調用，內建重試機制。
+        使用 litellm 進行統一的 LLM 調用，並自動記錄 Token 消耗。
         """
         messages = []
         if system_prompt:
@@ -31,7 +41,6 @@ class NovelAnalyzer:
         messages.append({"role": "user", "content": full_prompt})
 
         try:
-            # litellm.completion 支援多種後端與自動重試 (num_retries)
             response = litellm.completion(
                 model=self.model_name,
                 messages=messages,
@@ -40,15 +49,19 @@ class NovelAnalyzer:
                 max_tokens=self.config.get('max_tokens', 4096),
                 num_retries=self.config.get('max_retries', 2)
             )
+            
+            # 累加 Token 統計
+            usage = getattr(response, 'usage', None)
+            if usage:
+                self.total_input_tokens += getattr(usage, 'prompt_tokens', 0)
+                self.total_output_tokens += getattr(usage, 'completion_tokens', 0)
+            
             return response.choices[0].message.content
         except Exception as e:
             log_error(f"LLM 調用失敗 ({self.model_name}): {e}")
             return ""
 
     def analyze_chapter(self, content, current_knowledge):
-        """
-        為了向下相容保留此方法，內部調用 analyze_chapter_raw。
-        """
         prompt = self.prompts['analysis_prompt'].format(
             current_knowledge=current_knowledge,
             chapter_content=content
