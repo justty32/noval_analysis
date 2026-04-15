@@ -9,7 +9,7 @@ from processor import NovelProcessor
 from utils import load_summarizer, parse_size
 
 def main():
-    parser = argparse.ArgumentParser(description="小說分析器 - 架構優化版")
+    parser = argparse.ArgumentParser(description="小說分析器 - 優化工作流版")
     parser.add_argument("--file", type=str, help="小說主檔案 (.txt)", required=True)
     parser.add_argument("--range", type=str, help="分析範圍, 例如: 0-10k", default="0-10k")
     parser.add_argument("--chunk_size", type=str, help="處理單位, 例如: 5k", default="5k")
@@ -21,11 +21,11 @@ def main():
     parser.add_argument("--merge_prompt", type=str, help="合併 Prompt 名稱", default="smart_merge")
     parser.add_argument("--inc_prompt", type=str, help="增量指令 Prompt 名稱", default="incremental_instruction")
     
-    parser.add_argument("--include_context", action="store_true", help="分析時是否攜帶背景知識 (預設使用設定檔)", default=None)
+    parser.add_argument("--include_context", action="store_true", help="分析時攜帶背景知識", default=None)
     parser.add_argument("--no_context", action="store_true", help="分析時強制不帶背景知識")
     parser.add_argument("--high_priority", type=str, choices=["incremental", "current"], help="合併時的高優先級來源", default=None)
     
-    parser.add_argument("--context", type=str, help="Context JSON 路徑", default=None)
+    parser.add_argument("--context", type=str, help="輸入 Context JSON 路徑", default=None)
     parser.add_argument("--output", type=str, help="輸出檔案名稱", default="novel_knowledge.json")
     parser.add_argument("--summarizer", type=str, help="摘要模組路徑", default="src/summarizers/default.py")
     
@@ -53,7 +53,7 @@ def main():
     if args.context and os.path.exists(args.context):
         with open(args.context, "r", encoding="utf-8") as f:
             initial_data = json.load(f)
-        print(f"已載入 Context: {args.context}")
+        print(f"已從檔案載入 Context: {args.context}")
     storage = NovelStorage(data=initial_data)
 
     # 2. 啟動處理器
