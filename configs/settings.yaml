@@ -21,4 +21,5 @@ max_retries: 2
 
 # 進階分析設定
 checkpoint_interval: 1             # 每個 Chunk 儲存一次狀態
-consistency_check_interval: 10     # 每 10 個 Chunk 進行一次邏輯校驗
+consistency_check_interval: 10     # 此設定目前在優化流程中僅供參考
+high_priority: "incremental"       # 合併優先級: "incremental" (新資訊優先) 或 "current" (現有資訊優先)

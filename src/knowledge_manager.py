@@ -55,10 +55,10 @@ class KnowledgeManager:
         
         return knowledge
 
-    def get_incremental_update(self, prompt_template, current_knowledge, chunk_content, output_format, incremental_instruction=""):
-        """獲取本章節的新增或變更內容 (Incremental Update)。"""
-        final_prompt = prompt_template.replace("{current_knowledge}", str(current_knowledge))
-        final_prompt = final_prompt.replace("{chapter_content}", chunk_content)
+    def get_incremental_update(self, prompt_template, chunk_content, output_format, incremental_instruction=""):
+        """獲取本章節的新增或變更內容 (不再傳入 current_knowledge)。"""
+        # 移除與 current_knowledge 相關的取代
+        final_prompt = prompt_template.replace("{chapter_content}", chunk_content)
         
         full_parts = [final_prompt, incremental_instruction, output_format]
         final_prompt = "\n\n".join([p for p in full_parts if p.strip()])
@@ -67,13 +67,22 @@ class KnowledgeManager:
         self._log_llm_call("extract_increment", final_prompt, response)
         return response
 
-    def smart_merge(self, current_data, incremental_json, merge_prompt_template):
-        """使用 LLM 智能合併新舊知識庫。"""
-        log_info("正在進行 LLM 智能合併...")
+    def smart_merge(self, current_data, incremental_json, merge_prompt_template, high_priority="incremental"):
+        """
+        使用 LLM 智能合併新舊知識庫。
+        high_priority: 'current' 或 'incremental'，決定哪方的資料優先級更高。
+        """
+        priority_desc = "新提取的內容 (Incremental)" if high_priority == "incremental" else "現有的主知識庫 (Current)"
+        log_info(f"正在進行 LLM 智能合併 (高優先級: {priority_desc})...")
+        
         prompt = merge_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
         prompt = prompt.replace("{incremental_json}", json.dumps(incremental_json, ensure_ascii=False))
         
-        system_prompt = "你是一位數據管理專家，擅長將增量 JSON 數據合併入主知識庫中。請確保不遺漏重要細節，同時合併重複條目並解決矛盾資訊。"
+        system_prompt = (
+            f"你是一位數據管理專家。當前合併任務中，優先級較高的是：{priority_desc}。 "
+            "若兩者資訊發生邏輯衝突，請以高優先級方的描述為準。請確保 JSON 結構正確且完整。"
+        )
+        
         response = self.analyzer.analyze_chapter_raw(prompt, system_prompt=system_prompt, task_type="merge")
         self._log_llm_call("smart_merge", prompt, response)
         return response

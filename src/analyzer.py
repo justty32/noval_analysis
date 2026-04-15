@@ -69,9 +69,9 @@ class NovelAnalyzer:
             log_error(f"LLM 調用失敗 ({model}): {e}")
             return ""
 
-    def analyze_chapter(self, content, current_knowledge):
+    def analyze_chapter(self, content):
+        """分析章節內容，不再攜帶現有背景知識。"""
         prompt = self.prompts['analysis_prompt'].format(
-            current_knowledge=current_knowledge,
             chapter_content=content
         )
         return self.analyze_chapter_raw(prompt, task_type="extraction")
