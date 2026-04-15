@@ -14,35 +14,37 @@ def summarize(data, template):
     if not data:
         return "目前尚無任何已知背景資訊。"
     
+    # 計算各個核心欄位的數量
     context_vars = {
         "num_factions": len(data.get("factions", [])),
         "num_characters": len(data.get("characters", [])),
+        "num_world_elements": len(data.get("world_building", [])),
         "num_events": len(data.get("events", [])),
         "raw_json": json.dumps(data, ensure_ascii=False, indent=2)
     }
     
-    for key, value in data.items():
-        if isinstance(value, (list, dict)):
-            context_vars[key] = json.dumps(value, ensure_ascii=False)
-        else:
-            context_vars[key] = str(value)
+    # 將 JSON 內容按欄位加入，若不存在則顯示為空列表
+    for key in ["factions", "characters", "world_building", "events"]:
+        value = data.get(key, [])
+        context_vars[key] = json.dumps(value, ensure_ascii=False)
 
     try:
         # 使用 format_map 配合 SafeDict 來確保穩定性
         return template.format_map(SafeDict(**context_vars))
     except Exception as e:
-        return f"摘要格式化失敗 ({e})。目前原始數據：\n" + context_vars["raw_json"]
+        # 即使報錯也回傳一個基本的 JSON 內容
+        return "摘要格式化失敗。原始數據：\n" + context_vars["raw_json"]
 
 def get_output_format():
     """
     定義此摘要模組期望的 LLM 輸出格式。
     """
     return """
-請嚴格以 JSON 格式輸出，確保包含以下欄位：
+請嚴格以 JSON 格式輸出，必須包含以下欄位 (若本區段無相關內容則回傳空列表)：
 {
-  "factions": ["勢力名稱及簡介"],
-  "characters": ["人物名稱、身份、特徵"],
-  "world_building": ["地理、設定、風俗"],
-  "events": ["事件名稱、參與者、影響"]
+  "factions": [],
+  "characters": [],
+  "world_building": [],
+  "events": []
 }
 """
