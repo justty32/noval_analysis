@@ -1,6 +1,6 @@
 import os
 import json
-from utils import extract_json
+from utils import extract_json, log_info, log_warn, log_error
 
 class NovelProcessor:
     def __init__(self, analyzer, km, storage, summarizer_mod, config, prompts):
@@ -20,6 +20,11 @@ class NovelProcessor:
         summary_template = self.prompts.get('summary_template', '{raw_json}')
         
         current_ptr = start_pos
+        # 計算總大小用於百分比顯示
+        file_size = os.path.getsize(file_path)
+        actual_end = end_pos if end_pos else file_size
+        total_work = actual_end - start_pos
+
         with open(file_path, "r", encoding=encoding) as f:
             f.seek(0)
             # 跳過開頭
@@ -34,7 +39,8 @@ class NovelProcessor:
                 if not chunk_content: break
                 next_ptr = current_ptr + len(chunk_content)
                 
-                print(f"\n--- 正在分析範圍: {current_ptr} -> {next_ptr} ---")
+                progress = ((current_ptr - start_pos) / total_work * 100) if total_work > 0 else 100.0
+                log_info(f"分析中: {progress:6.2f}% | 偏移量: {current_ptr} -> {next_ptr}")
                 
                 # A. 取得與壓縮背景知識
                 current_knowledge = self.summarizer_mod.summarize(self.storage.data, summary_template)
@@ -65,15 +71,14 @@ class NovelProcessor:
                     if merged_json:
                         self.storage.data = merged_json
                     else:
-                        print("警告: 智能合併失敗，使用簡單追加模式回退。")
+                        log_warn("智能合併 JSON 解析失敗，將使用簡單追加模式回退。")
                         self.storage.update(incremental_json)
                     
                     # D. 儲存
                     ver_filename = output_filename.replace(".json", f"_{next_ptr}.json")
                     self.storage.save(self.processed_dir, filename=ver_filename)
                     self.storage.save(self.processed_dir, filename=output_filename)
-                    print(f"進度已儲存至: {output_filename}")
                 else:
-                    print("警告: 未獲取到有效的增量 JSON。")
+                    log_warn(f"在區段 {current_ptr}-{next_ptr} 未獲取到有效的 JSON 更新。")
 
                 current_ptr = next_ptr

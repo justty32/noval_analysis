@@ -1,65 +1,54 @@
-import json
-import requests
 import os
-import time
+import litellm
+from utils import log_error, log_info
+
+# 預設禁用 litellm 的 telemetry
+litellm.telemetry = False
 
 class NovelAnalyzer:
     def __init__(self, config, prompts):
         self.config = config
         self.prompts = prompts
-        # 如果有設定 ollama_url 則使用本地 Ollama
-        self.ollama_url = self.config.get("ollama_url")
-        # 否則從環境變數獲取 Gemini API Key
-        self.api_key = os.environ.get("GEMINI_API_KEY") if not self.ollama_url else None
+        self.model_name = self.config['model_name']
+        
+        # 處理 API Key 與 Base URL
+        # litellm 會自動從環境變數讀取 GEMINI_API_KEY
+        # 如果是 Ollama，通常需要指定 api_base (例如 http://localhost:11434)
+        ollama_url = self.config.get("ollama_url", "")
+        self.api_base = ollama_url.replace("/api/chat", "") if ollama_url else None
+        
+        # 如果模型名稱中沒有前綴且有 api_base，自動加上 ollama/ 前綴
+        if self.api_base and "/" not in self.model_name:
+            self.model_name = f"ollama/{self.model_name}"
 
-    def analyze_chapter_raw(self, full_prompt):
+    def analyze_chapter_raw(self, full_prompt, system_prompt=None):
         """
-        支援本地 Ollama 與 Google Gemini 的雙重調用邏輯。
+        使用 litellm 進行統一的 LLM 調用，內建重試機制。
         """
-        model_name = self.config['model_name']
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": full_prompt})
 
-        # --- Ollama 調用路徑 ---
-        if self.ollama_url:
-            payload = {
-                "model": model_name,
-                "messages": [{"role": "user", "content": full_prompt}],
-                "stream": False,
-                "options": {
-                    "temperature": self.config.get('temperature', 0.1),
-                    "num_predict": self.config.get('max_tokens', 4096)
-                }
-            }
-            try:
-                response = requests.post(self.ollama_url, json=payload, timeout=180) # 小說分析可能較慢
-                response.raise_for_status()
-                data = response.json()
-                return data['message']['content']
-            except Exception as e:
-                print(f"Ollama 調用失敗: {e}")
-                return ""
-
-        # --- Google Gemini 原生調用路徑 (備用) ---
-        else:
-            model_clean_name = model_name.replace("gemini/", "")
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_clean_name}:generateContent?key={self.api_key}"
-            payload = {
-                "contents": [{"parts": [{"text": full_prompt}]}],
-                "generationConfig": {
-                    "temperature": self.config.get('temperature', 0.2),
-                    "maxOutputTokens": self.config.get('max_tokens', 4096)
-                }
-            }
-            headers = {'Content-Type': 'application/json'}
-            try:
-                response = requests.post(url, headers=headers, json=payload)
-                response.raise_for_status()
-                data = response.json()
-                return data['candidates'][0]['content']['parts'][0]['text']
-            except Exception as e:
-                print(f"Gemini API 調用失敗: {e}")
-                return ""
+        try:
+            # litellm.completion 支援多種後端與自動重試 (num_retries)
+            response = litellm.completion(
+                model=self.model_name,
+                messages=messages,
+                api_base=self.api_base,
+                temperature=self.config.get('temperature', 0.1),
+                max_tokens=self.config.get('max_tokens', 4096),
+                num_retries=self.config.get('max_retries', 2)
+            )
+            return response.choices[0].message.content
+        except Exception as e:
+            log_error(f"LLM 調用失敗 ({self.model_name}): {e}")
+            return ""
 
     def analyze_chapter(self, content, current_knowledge):
+        """
+        為了向下相容保留此方法，內部調用 analyze_chapter_raw。
+        """
         prompt = self.prompts['analysis_prompt'].format(
             current_knowledge=current_knowledge,
             chapter_content=content
