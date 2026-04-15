@@ -21,6 +21,10 @@ def main():
     parser.add_argument("--merge_prompt", type=str, help="合併 Prompt 名稱", default="smart_merge")
     parser.add_argument("--inc_prompt", type=str, help="增量指令 Prompt 名稱", default="incremental_instruction")
     
+    parser.add_argument("--include_context", action="store_true", help="分析時是否攜帶背景知識 (預設使用設定檔)", default=None)
+    parser.add_argument("--no_context", action="store_true", help="分析時強制不帶背景知識")
+    parser.add_argument("--high_priority", type=str, choices=["incremental", "current"], help="合併時的高優先級來源", default=None)
+    
     parser.add_argument("--context", type=str, help="Context JSON 路徑", default=None)
     parser.add_argument("--output", type=str, help="輸出檔案名稱", default="novel_knowledge.json")
     parser.add_argument("--summarizer", type=str, help="摘要模組路徑", default="src/summarizers/default.py")
@@ -32,6 +36,14 @@ def main():
         config = yaml.safe_load(f)
     with open(args.prompt_file, "r", encoding="utf-8") as f:
         prompts = yaml.safe_load(f)
+    
+    # 命令行參數覆蓋設定檔
+    if args.include_context:
+        config['include_context_in_analysis'] = True
+    if args.no_context:
+        config['include_context_in_analysis'] = False
+    if args.high_priority:
+        config['high_priority'] = args.high_priority
     
     summarizer_mod = load_summarizer(args.summarizer)
     analyzer = NovelAnalyzer(config, prompts)
@@ -47,8 +59,9 @@ def main():
     # 2. 啟動處理器
     processor = NovelProcessor(analyzer, km, storage, summarizer_mod, config, prompts)
     
-    start_pos = parse_size(args.range.split("-")[0])
-    end_pos = parse_size(args.range.split("-")[1]) if "-" in args.range else None
+    start_parts = args.range.split("-")
+    start_pos = parse_size(start_parts[0])
+    end_pos = parse_size(start_parts[1]) if len(start_parts) > 1 else None
     step = parse_size(args.chunk_size)
 
     processor.process_file(
