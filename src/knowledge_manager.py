@@ -26,9 +26,7 @@ class KnowledgeManager:
             log_error(f"日誌寫入失敗: {e}")
 
     def compress_knowledge(self, current_knowledge, compress_prompt_template, current_threshold, max_cycles=3, fallback_threshold=500, is_token_based=False):
-        """
-        多次壓縮背景知識，直到低於閾值或達到最大次數。
-        """
+        """多次壓縮背景知識，直到低於閾值或達到最大次數。"""
         unit = "Tokens" if is_token_based else "字元"
         log_info(f"正在進行知識壓縮 (閾值: {current_threshold} {unit}, 最大次數: {max_cycles})...")
         cycles = 0
@@ -53,35 +51,48 @@ class KnowledgeManager:
         if get_current_len(knowledge) > current_threshold:
             log_warn(f"經過 {max_cycles} 次壓縮後，知識長度 ({get_current_len(knowledge)} {unit}) 仍大於閾值 ({current_threshold})。")
             log_warn(f"  將截斷多餘內容。")
-            # 截斷時我們還是用字元數簡單處理，或者可以用更好的方式
             knowledge = knowledge[:fallback_threshold]
         
         return knowledge
 
     def get_incremental_update(self, prompt_template, current_knowledge, chunk_content, output_format, incremental_instruction=""):
-        """
-        獲取本章節的新增或變更內容 (Incremental Update)。
-        """
+        """獲取本章節的新增或變更內容 (Incremental Update)。"""
         final_prompt = prompt_template.replace("{current_knowledge}", str(current_knowledge))
         final_prompt = final_prompt.replace("{chapter_content}", chunk_content)
         
-        # 組合最終 Prompt
         full_parts = [final_prompt, incremental_instruction, output_format]
         final_prompt = "\n\n".join([p for p in full_parts if p.strip()])
         
-        response = self.analyzer.analyze_chapter_raw(final_prompt)
+        response = self.analyzer.analyze_chapter_raw(final_prompt, task_type="extraction")
         self._log_llm_call("extract_increment", final_prompt, response)
         return response
 
     def smart_merge(self, current_data, incremental_json, merge_prompt_template):
-        """
-        使用 LLM 智能合併新舊知識庫。
-        """
+        """使用 LLM 智能合併新舊知識庫。"""
         log_info("正在進行 LLM 智能合併...")
         prompt = merge_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
         prompt = prompt.replace("{incremental_json}", json.dumps(incremental_json, ensure_ascii=False))
         
         system_prompt = "你是一位數據管理專家，擅長將增量 JSON 數據合併入主知識庫中。請確保不遺漏重要細節，同時合併重複條目並解決矛盾資訊。"
-        response = self.analyzer.analyze_chapter_raw(prompt, system_prompt=system_prompt)
+        response = self.analyzer.analyze_chapter_raw(prompt, system_prompt=system_prompt, task_type="merge")
         self._log_llm_call("smart_merge", prompt, response)
+        return response
+
+    def validate_consistency(self, current_data, validate_prompt_template):
+        """校驗知識庫內容的一致性。"""
+        log_info("正在進行知識一致性校驗...")
+        prompt = validate_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
+        
+        response = self.analyzer.analyze_chapter_raw(prompt, task_type="validation")
+        self._log_llm_call("validate_consistency", prompt, response)
+        return response
+
+    def repair_knowledge(self, current_data, conflicts, repair_prompt_template):
+        """根據衝突資訊修復知識庫。"""
+        log_info("正在根據校驗結果修復知識庫...")
+        prompt = repair_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
+        prompt = prompt.replace("{conflicts}", conflicts)
+        
+        response = self.analyzer.analyze_chapter_raw(prompt, task_type="validation")
+        self._log_llm_call("repair_knowledge", prompt, response)
         return response

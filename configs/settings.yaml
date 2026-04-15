@@ -1,6 +1,12 @@
-# 模型設定 (切換至 Gemma 3)
-model_name: "gemma3:1b"
+# 預設模型設定
+model_name: "ollama/gemma3:1b"
 ollama_url: "http://localhost:11434/api/chat"
+
+# 模型分層路由 (若未指定則回退至 model_name)
+models:
+  extraction: "ollama/gemma3:1b"    # 增量提取用 (快模型)
+  merge: "ollama/gemma3:3b"         # 智慧合併用 (中型模型)
+  validation: "gemini/gemini-1.5-pro" # 邏輯校驗用 (高品質模型)
 
 # 模型參數
 temperature: 0.1
@@ -12,3 +18,7 @@ token_threshold: 3000
 max_compression_cycles: 3
 compression_fallback_threshold: 500
 max_retries: 2
+
+# 進階分析設定
+checkpoint_interval: 1             # 每個 Chunk 儲存一次狀態
+consistency_check_interval: 10     # 每 10 個 Chunk 進行一次邏輯校驗
