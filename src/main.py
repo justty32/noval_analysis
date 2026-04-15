@@ -15,7 +15,7 @@ def main():
     parser.add_argument("--chunk_size", type=str, help="處理單位, 例如: 5k", default="5k")
     parser.add_argument("--encoding", type=str, help="檔案編碼", default="utf-8")
     parser.add_argument("--config", type=str, help="設定檔路徑", default="configs/settings.yaml")
-    parser.add_argument("--prompt_file", type=str, help="Prompt 範本路徑", default="configs/prompts.yaml")
+    parser.add_argument("--prompt_file", type=str, help="Prompt 範本路徑", default="prompts/common.yaml")
     parser.add_argument("--prompt", type=str, help="主分析 Prompt 名稱", default="analysis_prompt")
     parser.add_argument("--compress_prompt", type=str, help="壓縮 Prompt 名稱", default="compress_knowledge")
     parser.add_argument("--merge_prompt", type=str, help="合併 Prompt 名稱", default="smart_merge")
