@@ -10,13 +10,12 @@ class KnowledgeManager:
         if not os.path.exists(self.log_dir):
             os.makedirs(self.log_dir)
 
-    def _log_llm_call(self, task_name, prompt, response):
+    def _log_llm_call(self, task_name, response):
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         log_file = os.path.join(self.log_dir, f"{timestamp}_{task_name}.json")
         log_data = {
             "timestamp": timestamp,
             "task": task_name,
-            "prompt": prompt,
             "response": response
         }
         try:
@@ -41,7 +40,7 @@ class KnowledgeManager:
             prompt = compress_prompt_template.replace("{current_knowledge}", knowledge)
             
             response = self.analyzer.analyze_chapter_raw(prompt)
-            self._log_llm_call("compress", prompt, response)
+            self._log_llm_call("compress", response)
             knowledge = response
             
             if get_current_len(knowledge) <= current_threshold:
@@ -64,7 +63,7 @@ class KnowledgeManager:
         final_prompt = "\n\n".join([p for p in full_parts if p.strip()])
         
         response = self.analyzer.analyze_chapter_raw(final_prompt, task_type="extraction")
-        self._log_llm_call("extract_increment", final_prompt, response)
+        self._log_llm_call("extract_increment", response)
         return response
 
     def smart_merge(self, current_data, incremental_json, merge_prompt_template, high_priority="incremental"):
@@ -84,7 +83,7 @@ class KnowledgeManager:
         )
         
         response = self.analyzer.analyze_chapter_raw(prompt, system_prompt=system_prompt, task_type="merge")
-        self._log_llm_call("smart_merge", prompt, response)
+        self._log_llm_call("smart_merge", response)
         return response
 
     def validate_consistency(self, current_data, validate_prompt_template):
@@ -93,7 +92,7 @@ class KnowledgeManager:
         prompt = validate_prompt_template.replace("{current_data}", json.dumps(current_data, ensure_ascii=False))
         
         response = self.analyzer.analyze_chapter_raw(prompt, task_type="validation")
-        self._log_llm_call("validate_consistency", prompt, response)
+        self._log_llm_call("validate_consistency", response)
         return response
 
     def repair_knowledge(self, current_data, conflicts, repair_prompt_template):
@@ -103,5 +102,5 @@ class KnowledgeManager:
         prompt = prompt.replace("{conflicts}", conflicts)
         
         response = self.analyzer.analyze_chapter_raw(prompt, task_type="validation")
-        self._log_llm_call("repair_knowledge", prompt, response)
+        self._log_llm_call("repair_knowledge", response)
         return response
