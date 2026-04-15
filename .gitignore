@@ -1,5 +1,19 @@
+# 資料夾 (數據與緩存)
 data/
 __pycache__/
 *.pyc
+
+# 環境變數與本地測試
 .env
 test_llm.py
+
+# 編輯器與系統設定
+.idea/
+.vscode/
+.DS_Store
+
+# === 私有檔案規範 ===
+# 任何以 _private 結尾的檔案、帶副檔名的檔案或資料夾皆會被忽略
+*_private.*
+*_private/
+*_private
