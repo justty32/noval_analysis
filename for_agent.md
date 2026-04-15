@@ -1,21 +1,25 @@
 # Agent 操作指南 (For Agent)
 
 ## 核心架構
-- **`src/main.py`**: 執行入口。僅負責參數解析與基礎設施初始化。
-- **`src/processor.py`**: 分析流程引擎。控制檔案切片迴圈與核心調度。
-- **`src/knowledge_manager.py`**: 核心邏輯層。
-    - `compress_knowledge()`: 知識精簡。
-    - `get_incremental_update()`: 增量提取。
-    - `smart_merge()`: 智慧型合併。
-- **`src/utils.py`**: 提供 `extract_json` (具備基礎容錯) 與 `parse_size` 工具。
+- **`src/main.py`**: 僅負責初始化與參數解析。
+- **`src/processor.py`**: 智慧分析引擎。實作「語義感知切片」與「斷點恢復」。
+- **`src/analyzer.py`**: 多模型路由器。基於 `litellm` 支援重試、Token 統計與任務路由。
+- **`src/knowledge_manager.py`**: 核心智慧層。
+    - `smart_merge()`: 基於 One-shot 規則的資料合併。
+    - `validate_consistency()`: 定期邏輯衝突檢測。
+    - `compress_knowledge()`: 基於 Token 的結構化壓縮。
+- **`src/utils.py`**: 基礎工具。包含深度修復 JSON、原子寫入與統一格式日誌。
 
 ## 工作流規範 (Agent Rules)
-1. **分段分析**: 使用 `--range` 與 `--chunk_size` 進行迭代。
-2. **日誌查驗**: 若 JSON 解析或合併失敗，請檢查 `data/logs/`。
-3. **穩定性控制**: 摘要模組 (`summarizers/`) 必須使用 `SafeDict` 避免因 Key 不存在導致格式化失敗。
-4. **Prompt 管理**: 所有 Prompt 應定義於 `configs/prompts.yaml`，避免在代碼中硬編碼。
+1. **切片管理**: 優先使用 `chunk_size` 配合語義切片，確保分析塊不中斷句子。
+2. **Token 感知**: 隨時監控 `token_threshold`，避免 Context 溢出。
+3. **多模型協作**:
+    - **Extraction**: 快模型 (如 gemma3:1b)。
+    - **Merge/Validate**: 高品質模型 (如 gemini-1.5-pro, qwen2.5:14b+)。
+4. **一致性維護**: 每分析 10-20 個 Chunk 必須手動觸發一次邏輯檢查。
+5. **儲存安全**: 嚴禁在未透過 `atomic_save_json` 的情況下覆蓋關鍵 JSON 檔。
 
 ## 常見指令
-- **使用 Ollama 分析**: `python src/main.py --file novel.txt --range 0-50k --chunk_size 5k`
-- **使用指定 Prompt 分析**: `python src/main.py --file novel.txt --range 0-10k --prompt epic_analysis`
-- **指定 Context 繼續分析**: `python src/main.py --file novel.txt --range 50k-100k --context data/processed/novel_v1.json`
+- **恢復分析**: `python src/main.py --file novel.txt` (若存在 `novel_state.json` 將自動偵測)
+- **多模型配置**: 在 `configs/settings.yaml` 中配置 `models` 映射表。
+- **指定 Prompt 校驗**: `python src/main.py --file novel.txt --prompt epic_analysis`
