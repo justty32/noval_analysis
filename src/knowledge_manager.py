@@ -54,10 +54,16 @@ class KnowledgeManager:
         
         return knowledge
 
-    def get_incremental_update(self, prompt_template, chunk_content, output_format, incremental_instruction=""):
-        """獲取本章節的新增或變更內容 (不再傳入 current_knowledge)。"""
-        # 移除與 current_knowledge 相關的取代
+    def get_incremental_update(self, prompt_template, chunk_content, output_format, incremental_instruction="", current_knowledge=None):
+        """獲取本章節的新增或變更內容 (current_knowledge 為可選)。"""
         final_prompt = prompt_template.replace("{chapter_content}", chunk_content)
+        
+        # 若提供背景知識且模板包含對應佔位符，則進行替換
+        if current_knowledge is not None:
+            final_prompt = final_prompt.replace("{current_knowledge}", str(current_knowledge))
+        else:
+            # 若不提供背景知識，則將佔位符替換為空字串或移除相關區塊
+            final_prompt = final_prompt.replace("{current_knowledge}", "(無提供背景知識，請專注於提取當前文本)")
         
         full_parts = [final_prompt, incremental_instruction, output_format]
         final_prompt = "\n\n".join([p for p in full_parts if p.strip()])

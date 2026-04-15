@@ -87,12 +87,29 @@ class NovelProcessor:
                 progress = ((current_ptr - start_pos) / total_work * 100) if total_work > 0 else 100.0
                 log_info(f"分析中: {progress:6.2f}% | 區塊: #{chunk_count} | 偏移量: {current_ptr} -> {next_ptr}")
                 
-                # A. 獲取增量更新 (不再傳入背景知識)
+                # A. 取得與壓縮背景知識 (可選)
+                current_knowledge = None
+                if self.config.get("include_context_in_analysis", False):
+                    current_knowledge = self.summarizer_mod.summarize(self.storage.data, self.prompts.get('summary_template', '{raw_json}'))
+                    token_threshold = self.config.get("token_threshold", 3000)
+                    current_tokens = self.analyzer.calculate_tokens(current_knowledge)
+                    
+                    if current_tokens > token_threshold:
+                        current_knowledge = self.km.compress_knowledge(
+                            current_knowledge, self.prompts.get(compress_key, "{current_knowledge}"), 
+                            token_threshold, 
+                            self.config.get("max_compression_cycles", 3),
+                            self.config.get("compression_fallback_threshold", 500),
+                            is_token_based=True
+                        )
+
+                # B. 獲取增量更新
                 output_format = getattr(self.summarizer_mod, 'get_output_format', lambda: "")()
                 prompt_template = self.prompts.get(prompt_key, self.prompts.get("epic_analysis", ""))
                 
                 incremental_text = self.km.get_incremental_update(
-                    prompt_template, chunk_content, output_format, inc_instr
+                    prompt_template, chunk_content, output_format, inc_instr, 
+                    current_knowledge=current_knowledge
                 )
                 incremental_json = extract_json(incremental_text)
                 

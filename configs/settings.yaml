@@ -23,3 +23,4 @@ max_retries: 2
 checkpoint_interval: 1             # 每個 Chunk 儲存一次狀態
 consistency_check_interval: 10     # 此設定目前在優化流程中僅供參考
 high_priority: "incremental"       # 合併優先級: "incremental" (新資訊優先) 或 "current" (現有資訊優先)
+include_context_in_analysis: true  # 分析章節時是否攜帶現有背景知識 (true/false)
