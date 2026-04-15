@@ -1,5 +1,10 @@
-# 資料夾 (數據與緩存)
-data/
+# 資料夾內容忽略 (保留目錄結構)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/logs/*
+!data/logs/.gitkeep
 __pycache__/
 *.pyc
 

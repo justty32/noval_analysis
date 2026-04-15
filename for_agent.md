@@ -2,21 +2,26 @@
 
 ## 核心架構 (feature/optimized-workflow)
 - **`src/main.py`**: 執行入口。支援新命令行參數以覆寫設定檔中的分析策略與合併優先級。
-- **`src/processor.py`**: 智慧分析引擎。
-    - 支援「可選背景分析」，由 `include_context_in_analysis` 配置。
-    - 實作「解耦式校驗」，校驗步驟位於主迴圈外部，僅在分析結束後執行。
-- **`src/knowledge_manager.py`**: 智慧層。
-    - `smart_merge(..., high_priority)`: 支援優先級合併（'incremental' 或 'current'）。
-    - `get_incremental_update(..., current_knowledge=None)`: 支援無背景提取。
-- **`src/analyzer.py`**: 多模型路由器。基於 `litellm` 的穩定通訊、Token 計數與路由控制。
+- **`src/processor.py`**: 智慧分析引擎。實作「語義感知切片」、「解耦式校驗」與「斷點恢復」。
+- **`src/knowledge_manager.py`**: 智慧層。實作「優先級合併」與「可選背景分析」。
+- **`src/analyzer.py`**: 多模型路由器。基於 `litellm` 的穩定通訊與任務導向的模型調度。
+
+## 目錄規範
+- **輸入數據**: 應存放於 `data/raw/`。
+- **輸出數據**: 應存放於 `data/processed/`。
+- **日誌記錄**: 應存放於 `data/logs/` (僅記錄 Response)。
+- **通用 Prompt**: 應存放於 `prompts/`。
+- **通用任務**: 應存放於 `tasks/`。
 
 ## 工作流規範 (Agent Rules)
-1. **分析模式選擇**: 若要提取精細細節，建議使用 `--no_context`；若要保持故事連貫性，建議使用 `--include_context`。
-2. **優先級管理**: 預設使用 `incremental` (增量高優先級)。若發生邏輯矛盾，高優先級資訊將覆蓋低優先級。
-3. **終期校驗**: 注意校驗目前僅在 `process_file` 結束後執行。
-4. **日誌查驗**: `data/logs/` 目前僅記錄 LLM 的輸出 Response，排除原始 Prompt。
+1. **隱私檔案**: 任何涉及本地 API 金鑰、私有 Prompt 或測試腳本的檔案，應以 `_private` 結尾命名（例如 `test_private.py`, `my_settings_private.yaml`），這將受到 `.gitignore` 自動忽略。
+2. **分析模式**:
+    - `--no_context`: 純原文提取，減少 Token 並避免背景干擾。
+    - `--include_context`: 攜帶背景摘要進行增量分析。
+3. **優先級管理**: 預設使用 `incremental` (增量高優先級)。
+4. **目錄結構管理**: 在 GitHub 提交時，請確保各數據子目錄包含 `.gitkeep` 檔案，以維持空目錄結構。
 
 ## 常見指令
-- **切換至純原文提取**: `python src/main.py --file novel.txt --no_context`
-- **指定主知識庫為高優先級**: `python src/main.py --file novel.txt --high_priority current`
-- **恢復中斷分析**: `python src/main.py --file novel.txt` (將自動從 `novel_state.json` 恢復偏移量)
+- **切換至純原文提取**: `python src/main.py --file data/raw/novel.txt --no_context`
+- **指定主知識庫為高優先級**: `python src/main.py --file data/raw/novel.txt --high_priority current`
+- **恢復分析**: `python src/main.py --file data/raw/novel.txt`
